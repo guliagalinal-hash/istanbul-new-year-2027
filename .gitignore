@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.build/
+.wrangler/
+.dev.vars
+.env
+.env.*
+*.log
+.DS_Store
+
+# Operator source document (contacts/commercial terms) — keep local, not in a public repo
+docs/source/

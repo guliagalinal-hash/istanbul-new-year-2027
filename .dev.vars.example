@@ -1,0 +1,4 @@
+# Copy to .dev.vars for `wrangler pages dev` (never commit). In Cloudflare Pages set the same names as encrypted variables.
+GOOGLE_SCRIPT_URL=https://script.google.com/macros/s/XXXX/exec
+GOOGLE_SCRIPT_TOKEN=change-me
+# ALLOWED_ORIGINS=https://istanbul-new-year-2027.pages.dev

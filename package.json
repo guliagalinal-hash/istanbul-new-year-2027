@@ -1,0 +1,21 @@
+{
+  "name": "istanbul-new-year-2027",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "images": "node scripts/optimize-images.mjs",
+    "dev": "node scripts/build.mjs --serve",
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/build.mjs --preview",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.functions.json",
+    "test:inquiry": "node scripts/test-inquiry.mjs",
+    "pages:dev": "wrangler pages dev dist"
+  },
+  "dependencies": { "react": "^19.2.0", "react-dom": "^19.2.0" },
+  "devDependencies": {
+    "@types/react": "^19.2.0", "@types/react-dom": "^19.2.0",
+    "esbuild": "^0.28.0", "sharp": "^0.35.0", "typescript": "^6.0.0"
+  },
+  "engines": { "node": ">=20" }
+}

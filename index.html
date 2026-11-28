@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}}</title>
+  <meta name="description" content="{{desc}}">
+  <meta name="robots" content="{{robots}}">
+  <meta name="theme-color" content="#123F38">
+  <link rel="canonical" href="{{canonical}}">
+  <link rel="alternate" hreflang="ru" href="{{alternateRu}}">
+  <link rel="alternate" hreflang="bg" href="{{alternateBg}}">
+  <link rel="alternate" hreflang="x-default" href="{{alternateBg}}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{desc}}">
+  <meta property="og:url" content="{{canonical}}">
+  <meta property="og:locale" content="{{ogLocale}}">
+  <meta property="og:locale:alternate" content="{{ogLocaleAlt}}">
+  <meta property="og:image" content="{{ogImage}}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{{ogAlt}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" as="image" href="../images/hero-istanbul-800.webp" imagesrcset="../images/hero-istanbul-800.webp 800w, ../images/hero-istanbul.webp 1450w" imagesizes="(max-width:800px) 100vw, 60vw" fetchpriority="high">
+  <link rel="stylesheet" href="../assets/{{css}}">
+  <!-- Google Consent Mode v2: everything denied by default, BEFORE any Google tag can exist. Tags themselves load only after consent (src/analytics.ts). -->
+  <script>
+    window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
+    gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied',functionality_storage:'granted',security_storage:'granted',wait_for_update:500});
+    gtag('set','ads_data_redaction',true);
+  </script>
+</head>
+<body>
+  <div id="root">{{html}}</div>
+  <script defer src="../assets/{{js}}"></script>
+</body>
+</html>
