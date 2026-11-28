@@ -192,7 +192,7 @@ export const ru = {
     cityPlaceholder: 'Выберите город',
     travelers: 'Количество туристов',
     dinner: 'Новогодний ужин',
-    dinnerOpts: { undecided: 'Пока не определились', gar_gazino: 'Gar Gazino', cruise: 'Ужин на корабле', none: 'Без праздничного ужина' },
+    dinnerOpts: { undecided: 'Пока не определились', gar_gazino: 'Gar Gazino', bosphorus_cruise: 'Ужин на корабле', no_dinner: 'Без праздничного ужина' },
     comment: 'Комментарий',
     optional: 'необязательно',
     consent: 'Я согласен(на) на обработку моих персональных данных для ответа на заявку.',

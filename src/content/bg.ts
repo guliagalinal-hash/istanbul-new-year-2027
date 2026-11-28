@@ -194,7 +194,7 @@ export const bg: Dict = {
     cityPlaceholder: 'Изберете град',
     travelers: 'Брой туристи',
     dinner: 'Новогодишна вечеря',
-    dinnerOpts: { undecided: 'Още не сме решили', gar_gazino: 'Gar Gazino', cruise: 'Вечеря на кораб', none: 'Без празнична вечеря' },
+    dinnerOpts: { undecided: 'Още не сме решили', gar_gazino: 'Gar Gazino', bosphorus_cruise: 'Вечеря на кораб', no_dinner: 'Без празнична вечеря' },
     comment: 'Коментар',
     optional: 'по желание',
     consent: 'Съгласен(на) съм личните ми данни да бъдат обработвани, за да получа отговор на запитването.',

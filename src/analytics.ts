@@ -1,4 +1,5 @@
-// Consent-gated analytics: GA4 / GTM (Consent Mode v2) and Meta Pixel. No personal data is ever sent in events.
+// Consent-gated analytics: GA4 (direct gtag, or GTM if GTM_ID is set — never both) with Consent Mode v2, and Meta Pixel.
+// No personal data (name, phone, e-mail, comment) is ever sent. All events carry tour_id, language, page_location.
 import { config } from './config';
 import { TOUR } from './data/tour';
 
@@ -18,18 +19,24 @@ export function saveConsent(c: Consent) {
 const sent = new Set<string>();
 let gaLoaded = false, metaLoaded = false, consent: Consent = { analytics: false, marketing: false };
 let utm: Record<string, string> = {};
-const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+const UTM_STORE = 'woe_ist_utm';
 
 function gtag(..._a: unknown[]) { const w = window as W; (w.dataLayer = w.dataLayer || []).push(arguments); }
 
-/** Called once on the client: reads UTM (kept only in sessionStorage) and applies stored consent. */
+/** UTM are read into memory (needed for the lead record). They are written to sessionStorage — and read back from it — only after cookie consent. */
+function persistUtm() {
+  if (!(consent.analytics || consent.marketing)) return;
+  try {
+    if (!Object.keys(utm).length) utm = JSON.parse(sessionStorage.getItem(UTM_STORE) || '{}');
+    else sessionStorage.setItem(UTM_STORE, JSON.stringify(utm));
+  } catch { /* ignore */ }
+}
 export function initAnalytics() {
   try {
-    const q = new URLSearchParams(location.search); const found: Record<string, string> = {};
-    for (const k of UTM_KEYS) { const v = q.get(k); if (v) found[k] = v.slice(0, 120); }
-    if (Object.keys(found).length) sessionStorage.setItem('woe_ist_utm', JSON.stringify(found));
-    utm = JSON.parse(sessionStorage.getItem('woe_ist_utm') || '{}');
-  } catch { utm = {}; }
+    const q = new URLSearchParams(location.search);
+    for (const k of UTM_KEYS) { const v = q.get(k); if (v) utm[k] = v.slice(0, 120); }
+  } catch { /* ignore */ }
   const c = readConsent(); if (c) applyConsent(c);
 }
 export const getUtm = () => utm;
@@ -43,10 +50,10 @@ export function applyConsent(c: Consent) {
     ad_user_data: c.marketing ? 'granted' : 'denied',
     ad_personalization: c.marketing ? 'granted' : 'denied',
   });
+  persistUtm();
   if ((c.analytics || c.marketing) && !gaLoaded) loadGoogle();
   if (c.marketing && !metaLoaded) loadMeta();
-  if (!c.marketing && metaLoaded && w.fbq) w.fbq('consent', 'revoke');
-  if (c.marketing && metaLoaded && w.fbq) w.fbq('consent', 'grant');
+  if (metaLoaded && w.fbq) w.fbq('consent', c.marketing ? 'grant' : 'revoke');
   flushPending();
 }
 
@@ -54,12 +61,13 @@ function loadGoogle() {
   const { gtmId, ga4Id } = config.analytics; if (!gtmId && !ga4Id) return;
   gaLoaded = true; const w = window as W; w.dataLayer = w.dataLayer || [];
   const s = document.createElement('script'); s.async = true;
-  if (gtmId) {
+  if (gtmId) {                                   // GTM replaces direct gtag (no duplicate hits)
     w.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
     s.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(gtmId)}`;
   } else {
     s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ga4Id)}`;
-    w.gtag!('js', new Date()); w.gtag!('config', ga4Id, { send_page_view: false });
+    const debug = /[?&]ga_debug=1(&|$)/.test(location.search);   // optional: ?ga_debug=1 → GA4 DebugView
+    w.gtag!('js', new Date()); w.gtag!('config', ga4Id, debug ? { send_page_view: false, debug_mode: true } : { send_page_view: false });
   }
   document.head.appendChild(s);
 }
@@ -74,8 +82,9 @@ function loadMeta() {
   w.fbq('init', id); w.fbq('consent', 'grant');
 }
 
-// Events requested before consent are kept in memory (no storage, no network) and sent only after it is granted.
-type Ev = { name: string; params: Record<string, string | number | boolean>; meta?: { event: string; custom?: boolean } | null; once?: string };
+// Events requested before a consent decision are kept in memory (no storage, no network) and sent only after consent is granted.
+type Params = Record<string, string | number | boolean>;
+type Ev = { name: string; params: Params; meta?: { event: string; custom?: boolean; params?: Params } | null; once?: string };
 const queue: Ev[] = [];
 function flushPending() { const q = queue.splice(0); for (const e of q) emit(e); }
 
@@ -83,8 +92,7 @@ function emit(e: Ev) {
   const w = window as W;
   const googleOn = consent.analytics && !!(config.analytics.gtmId || config.analytics.ga4Id);
   const metaOn = consent.marketing && !!e.meta && !!config.analytics.metaPixelId;
-  // No decision yet → keep in memory (once per event) until the visitor chooses.
-  if (!readConsent()) { if (!queue.some((q) => q.once && q.once === e.once)) queue.push(e); return; }
+  if (!readConsent()) { if (!e.once || !queue.some((q) => q.once === e.once)) queue.push(e); return; }
   if (googleOn && !(e.once && sent.has(`${e.once}:g`))) {
     if (e.once) sent.add(`${e.once}:g`);
     w.dataLayer = w.dataLayer || []; w.gtag = w.gtag || gtag;
@@ -92,22 +100,29 @@ function emit(e: Ev) {
   }
   if (metaOn && w.fbq && !(e.once && sent.has(`${e.once}:m`))) {
     if (e.once) sent.add(`${e.once}:m`);
-    const body = e.meta!.event === 'Lead' ? { content_name: TOUR.id } : { content_name: TOUR.id, content_category: 'tour' };
-    w.fbq(e.meta!.custom ? 'trackCustom' : 'track', e.meta!.event, body);
+    w.fbq(e.meta!.custom ? 'trackCustom' : 'track', e.meta!.event, { content_name: TOUR.id, tour_id: TOUR.id, content_category: 'tour', ...(e.meta!.params ?? {}) });
   }
 }
 
-const base = (lang: string) => ({ tour_id: TOUR.id, language: lang });
-export type Source = 'header' | 'hero' | 'night_gar_gazino' | 'night_cruise' | 'night_none' | 'price' | 'extras' | 'contact' | 'sticky' | 'form_success';
+const loc = () => location.origin + location.pathname;      // no query string / fragment in analytics
+const base = (lang: string, section?: string): Params => ({ tour_id: TOUR.id, language: lang, page_location: loc(), ...(section ? { source_section: section } : {}) });
+export type Source = 'header' | 'hero' | 'dinner_restaurant' | 'dinner_cruise' | 'no_dinner' | 'price' | 'extras' | 'contacts' | 'mobile_sticky';
+export type ClickKind = 'phone' | 'viber' | 'email' | 'telegram';
 
 export const track = {
-  pageView: (lang: string) => emit({ name: 'page_view', params: { ...base(lang), page_location: location.origin + location.pathname, page_title: document.title }, meta: { event: 'PageView' }, once: 'page_view' }),
-  viewTour: (lang: string) => emit({ name: 'view_tour', params: { ...base(lang), value: TOUR.basePrice, currency: TOUR.currency }, meta: { event: 'ViewContent' }, once: 'view_tour' }),
-  selectDinner: (lang: string, dinner: string) => emit({ name: 'select_new_year_dinner', params: { ...base(lang), dinner_option: dinner }, once: `dinner_${dinner}` }),
-  formStart: (lang: string, source: string) => emit({ name: 'form_start', params: { ...base(lang), form_source: source }, once: 'form_start' }),
-  lead: (lang: string, p: { source: string; dinner: string; city: string; travelers: number }) =>
-    emit({ name: 'generate_lead', params: { ...base(lang), form_source: p.source, dinner_option: p.dinner, departure_city: p.city, travelers: p.travelers, ...utm }, meta: { event: 'Lead' }, once: 'lead' }),
-  clickPhone: (lang: string, where: string) => emit({ name: 'click_phone', params: { ...base(lang), link_location: where } }),
-  clickViber: (lang: string, where: string) => emit({ name: 'click_viber', params: { ...base(lang), link_location: where } }),
-  clickEmail: (lang: string, where: string) => emit({ name: 'click_email', params: { ...base(lang), link_location: where } }),
+  pageView: (lang: string) => emit({ name: 'page_view', params: { ...base(lang), page_title: document.title }, meta: { event: 'PageView' }, once: 'page_view' }),
+  viewTour: (lang: string) => emit({ name: 'view_tour', params: { ...base(lang, 'price'), value: TOUR.basePrice, currency: TOUR.currency }, meta: { event: 'ViewContent', params: { content_ids: TOUR.id, content_type: 'product', value: TOUR.basePrice, currency: TOUR.currency } }, once: 'view_tour' }),
+  openForm: (lang: string, section: string) => emit({ name: 'open_form', params: base(lang, section) }),
+  formStart: (lang: string, section: string, openId: number) => emit({ name: 'form_start', params: base(lang, section), once: `form_start:${openId}` }),
+  formSubmit: (lang: string, section: string) => emit({ name: 'form_submit', params: base(lang, section) }),
+  formError: (lang: string, section: string, errorType: string) => emit({ name: 'form_error', params: { ...base(lang, section), error_type: errorType } }),
+  lead: (lang: string, p: { section: string; dinner: string; city: string; travelers: number; submissionId: string }) =>
+    emit({ name: 'generate_lead', params: { ...base(lang, p.section), dinner_option: p.dinner, departure_city: p.city, travelers: p.travelers, ...utm }, meta: { event: 'Lead', params: { content_ids: TOUR.id } }, once: `lead:${p.submissionId}` }),
+  selectDinner: (lang: string, dinner: string, section: string) => emit({ name: 'select_new_year_dinner', params: { ...base(lang, section), dinner_option: dinner } }),
+  expandItinerary: (lang: string, day: number) => emit({ name: 'expand_itinerary', params: { ...base(lang, 'itinerary'), day_number: day } }),
+  languageSwitch: (lang: string, to: string) => emit({ name: 'language_switch', params: { ...base(lang, 'header'), language_from: lang, language_to: to, transport_type: 'beacon' } }),
+  click: (lang: string, kind: ClickKind, section: string) => emit({
+    name: `click_${kind}`, params: base(lang, section),
+    meta: kind === 'phone' || kind === 'viber' ? { event: 'Contact', params: { contact_method: kind } } : null,
+  }),
 };

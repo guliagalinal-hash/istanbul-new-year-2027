@@ -23,9 +23,9 @@ globalThis.fetch = async (url, init) => {
 const logs = []; for (const k of ['log', 'error', 'warn', 'info']) console[k] = (...a) => logs.push(a.join(' '));
 
 let ipN = 0;
-const body = (o = {}) => ({ tour_id: 'istanbul_ny2027', pageLang: 'ru', name: 'Ivan Petrov', phone: '+359 88 123 4567', city: 'varna', travelers: 2, dinner: 'cruise',
+const body = (o = {}) => ({ tour_id: 'istanbul_ny2027', pageLang: 'ru', name: 'Ivan Petrov', phone: '+359 88 123 4567', city: 'varna', travelers: 2, dinner: 'bosphorus_cruise',
   comment: 'Hello', consent: true, source: 'hero', utm: { utm_source: 'facebook', utm_medium: 'paid', utm_campaign: 'ist_test', junk: 'x' },
-  clientTime: '2026-11-28T10:00:00.000Z', submissionId: 'sub-' + Math.random().toString(36).slice(2) + '-xx', website: '', ...o });
+  clientTime: '2026-11-28T10:00:00.000Z', pageUrl: 'https://site.test/bg/', submissionId: 'sub-' + Math.random().toString(36).slice(2) + '-xx', website: '', ...o });
 const post = (b, { env = ENV, ip = '10.0.0.' + ++ipN, origin = 'https://site.test', headers = {} } = {}) =>
   fn.onRequestPost({ env: { ...env }, request: new Request('https://site.test/api/inquiry', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin, 'CF-Connecting-IP': ip, ...headers }, body: typeof b === 'string' ? b : JSON.stringify(b) }) });
 const sc = () => calls.filter((c) => c.url.startsWith('https://script.google.com'));
@@ -58,12 +58,18 @@ reset(); {
   assert.equal(sc().length, 1);
   const p = JSON.parse(sc()[0].init.body);
   assert.equal(p.token, 'test-secret-token'); assert.equal(p.tour_id, 'istanbul_ny2027'); assert.equal(p.language, 'ru');
-  assert.equal(p.departure_city, 'varna'); assert.equal(p.travelers, 2); assert.equal(p.dinner, 'cruise'); assert.equal(p.source, 'hero');
+  assert.equal(p.departure_city, 'varna'); assert.equal(p.travelers, 2); assert.equal(p.dinner, 'bosphorus_cruise'); assert.equal(p.source, 'hero');
   assert.equal(p.utm_source, 'facebook'); assert.equal(p.utm_campaign, 'ist_test'); assert.equal(p.junk, undefined);
   assert.match(p.submitted_at, /^\d{4}-\d\d-\d\dT/); assert.equal(p.client_time, '2026-11-28T10:00:00.000Z');
   assert.ok(p.name.startsWith("'=") && p.comment.startsWith("'@"), 'formula injection neutralised');
   assert.ok(!('email' in p), 'no e-mail field');
+  assert.equal(p.request_type, 'LEAD'); assert.equal(p.sheet, 'istanbul_ny2027'); assert.match(p.tour_name, /Стамбул/); assert.equal(p.page_url, 'https://site.test/bg/'); assert.equal(p.source_section, 'hero');
 } ok('success: payload fields (tour_id, language, form data, source, UTM, timestamps), formula-injection guard');
+reset(); { await post(body({ name: 'TEST Ivan' })); assert.equal(JSON.parse(sc()[0].init.body).request_type, 'TEST'); } ok('name starting with TEST → request_type TEST');
+reset(); { await post(body({ pageUrl: 'javascript:alert(1)' })); assert.equal(JSON.parse(sc()[0].init.body).page_url, ''); } ok('unsafe pageUrl is dropped');
+for (const src of ['header','hero','dinner_restaurant','dinner_cruise','no_dinner','price','extras','contacts','mobile_sticky']) { reset(); assert.equal((await post(body({ source: src }))).status, 200, src); }
+ok('all 9 form sources accepted'); for (const d of ['undecided','gar_gazino','bosphorus_cruise','no_dinner']) { reset(); assert.equal((await post(body({ dinner: d }))).status, 200, d); } ok('all 4 dinner options accepted');
+reset(); assert.equal((await post(body({ source: 'night_cruise' }))).status, 400); assert.equal((await post(body({ dinner: 'cruise' }))).status, 400); ok('old identifiers (night_cruise / cruise) rejected');
 reset(); mode = 'success'; assert.equal((await post(body())).status, 200); ok('script answering {success:true} is accepted');
 
 for (const m of ['notok', 'html', '500', 'throw']) { reset(); mode = m; const r = await post(body()); assert.equal(r.status, 502, m); assert.equal((await r.json()).ok, false, m); }

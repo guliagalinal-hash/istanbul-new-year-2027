@@ -14,9 +14,10 @@ interface Ctx { request: Request; env: Env }
 const MAX_BODY = 8_000, RATE_LIMIT = 5, RATE_WINDOW_S = 3600;
 const PHONE_RE = /^\+?[\d\s().-]{6,25}$/;
 const CITIES = ['varna', 'burgas', 'yambol', 'ruse', 'razgrad', 'shumen'];
-const DINNERS = ['undecided', 'gar_gazino', 'cruise', 'none'];
-const SOURCES = ['header', 'hero', 'night_gar_gazino', 'night_cruise', 'night_none', 'price', 'extras', 'contact', 'sticky', 'form_success'];
+const DINNERS = ['undecided', 'gar_gazino', 'bosphorus_cruise', 'no_dinner'];
+const SOURCES = ['header', 'hero', 'dinner_restaurant', 'dinner_cruise', 'no_dinner', 'price', 'extras', 'contacts', 'mobile_sticky'];
 const TOUR_ID = 'istanbul_ny2027';
+const TOUR_NAME = 'Новый год 2027 в Стамбуле / Нова година 2027 в Истанбул (автобусный тур 30.12.2026–02.01.2027)';
 
 const json = (status: number, body: Record<string, unknown>, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra } });
@@ -34,7 +35,7 @@ const cell = (s: string) => (/^[=+\-@]/.test(s) ? `'${s}` : s);
 
 export interface Inquiry {
   tour_id: string; pageLang: 'ru' | 'bg'; name: string; phone: string; city: string; travelers: number; dinner: string;
-  comment: string; source: string; utm: Record<string, string>; clientTime: string; submissionId: string;
+  comment: string; source: string; utm: Record<string, string>; clientTime: string; submissionId: string; pageUrl: string; isTest: boolean;
 }
 export function parse(raw: unknown): { ok: true; d: Inquiry } | { ok: false; field: string } {
   if (!raw || typeof raw !== 'object') return { ok: false, field: 'body' };
@@ -54,18 +55,20 @@ export function parse(raw: unknown): { ok: true; d: Inquiry } | { ok: false; fie
   const submissionId = clean(r.submissionId, 64); if (!/^[A-Za-z0-9-]{8,64}$/.test(submissionId)) return { ok: false, field: 'submissionId' };
   const utm: Record<string, string> = {};
   if (r.utm && typeof r.utm === 'object') for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']) { const v = clean((r.utm as Record<string, unknown>)[k], 120); if (v) utm[k] = v; }
+  const pageUrl = (() => { try { const u = new URL(clean(r.pageUrl, 300)); return u.protocol === 'https:' || u.hostname === 'localhost' ? u.origin + u.pathname : ''; } catch { return ''; } })();
+  const isTest = /^\s*test\b/i.test(name);   // test leads: name starts with "TEST"
   const t = Date.parse(clean(r.clientTime, 40));
   const clientTime = Number.isFinite(t) ? new Date(t).toISOString() : '';
-  return { ok: true, d: { tour_id: TOUR_ID, pageLang: r.pageLang, name, phone, city, travelers, dinner, comment, source, utm, clientTime, submissionId } };
+  return { ok: true, d: { tour_id: TOUR_ID, pageLang: r.pageLang, name, phone, city, travelers, dinner, comment, source, utm, clientTime, submissionId, pageUrl, isTest } };
 }
 
 async function sendGoogle(env: Env, d: Inquiry, when: Date): Promise<boolean> {
   let url: URL; try { url = new URL(env.GOOGLE_SCRIPT_URL!); } catch { console.error('inquiry_error', 'bad_script_url'); return false; }
   if (url.protocol !== 'https:' || url.hostname !== 'script.google.com') { console.error('inquiry_error', 'script_host_not_allowed'); return false; }
   const payload = {
-    token: env.GOOGLE_SCRIPT_TOKEN, tour_id: d.tour_id, language: d.pageLang, submitted_at: when.toISOString(), client_time: d.clientTime,
+    token: env.GOOGLE_SCRIPT_TOKEN, request_type: d.isTest ? 'TEST' : 'LEAD', sheet: 'istanbul_ny2027', tour_name: TOUR_NAME, tour_id: d.tour_id, language: d.pageLang, submitted_at: when.toISOString(), client_time: d.clientTime,
     name: cell(d.name), phone: cell(d.phone), departure_city: d.city, travelers: d.travelers, dinner: d.dinner, comment: cell(d.comment),
-    source: d.source, ...d.utm, submission_id: d.submissionId,
+    source: d.source, source_section: d.source, page_url: d.pageUrl, ...d.utm, submission_id: d.submissionId,
   };
   try {
     const res = await fetch(url.toString(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), redirect: 'follow' });

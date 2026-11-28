@@ -48,7 +48,7 @@ export function NewYearNight() {
   const { t, lang } = useSite();
   const { openForm } = useUi();
   const n = t.night;
-  const pick = (src: 'night_gar_gazino' | 'night_cruise' | 'night_none', d: 'gar_gazino' | 'cruise' | 'none') => { track.selectDinner(lang, d); openForm(src, d); };
+  const pick = (src: 'dinner_restaurant' | 'dinner_cruise' | 'no_dinner', d: 'gar_gazino' | 'bosphorus_cruise' | 'no_dinner') => { track.selectDinner(lang, d, src); openForm(src, d); };
   return (
     <section className="sec sec--dark" id="night">
       <div className="wrap">
@@ -61,7 +61,7 @@ export function NewYearNight() {
               <p className="dinner__price"><strong>{eur(DINNERS.gar_gazino.price)}</strong> <span>{n.perPerson}</span></p>
               <p className="dinner__time">{n.gar.time}</p>
               <ul className="ticks">{n.gar.items.map((x) => <Tick key={x}>{x}</Tick>)}</ul>
-              <button className="btn" type="button" onClick={() => pick('night_gar_gazino', 'gar_gazino')}>{n.gar.cta}</button>
+              <button className="btn" type="button" onClick={() => pick('dinner_restaurant', 'gar_gazino')}>{n.gar.cta}</button>
             </div>
           </article>
           <article className="dinner">
@@ -71,7 +71,7 @@ export function NewYearNight() {
               <p className="dinner__price"><strong>{eur(DINNERS.cruise.priceFrom7)}</strong> <span>{n.cruise.adult}</span></p>
               <p className="dinner__price dinner__price--2"><strong>{eur(DINNERS.cruise.price2to6)}</strong> <span>{n.cruise.child}</span></p>
               <p className="dinner__time">{n.cruise.time}</p>
-              <button className="btn" type="button" onClick={() => pick('night_cruise', 'cruise')}>{n.cruise.cta}</button>
+              <button className="btn" type="button" onClick={() => pick('dinner_cruise', 'bosphorus_cruise')}>{n.cruise.cta}</button>
             </div>
           </article>
         </div>
@@ -80,7 +80,7 @@ export function NewYearNight() {
             <h3>{n.none.name}</h3>
             <p>{n.none.text}</p>
           </div>
-          <button className="btn btn--outline-light" type="button" onClick={() => pick('night_none', 'none')}>{n.none.cta}</button>
+          <button className="btn btn--outline-light" type="button" onClick={() => pick('no_dinner', 'no_dinner')}>{n.none.cta}</button>
         </article>
         <p className="small">{n.note}</p>
       </div>
@@ -115,7 +115,7 @@ function DayCard({ idx }: { idx: number }) {
         <p className="day__date"><span>{t.itin.dayWord} {day.id}</span> · {date}</p>
         <h3>{txt.title}</h3>
         <p>{txt.text}</p>
-        <button className="more" type="button" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}>
+        <button className="more" type="button" aria-expanded={open} aria-controls={panel} onClick={() => { if (!open) track.expandItinerary(lang, day.id); setOpen(!open); }}>
           {open ? t.itin.less : t.itin.more}<i className="chev" aria-hidden="true" />
         </button>
         <div className={`collapse${open ? ' is-open' : ''}`} id={panel} {...(open ? {} : { inert: true })}>
@@ -259,11 +259,11 @@ export function ContactCard() {
           <h2>{c.title}</h2>
           <p className="lead">{c.text}</p>
           <p className="contact__org">{c.org}</p>
-          <p className="contact__phone">{c.phone}: <a href={`tel:${ct.phoneRaw}`} onClick={() => track.clickPhone(lang, 'contact')}>{ct.phoneDisplay}</a></p>
+          <p className="contact__phone">{c.phone}: <a href={`tel:${ct.phoneRaw}`} onClick={() => track.click(lang, 'phone', 'contacts')}>{ct.phoneDisplay}</a></p>
           <div className="contact__btns">
-            <a className="btn" href={`tel:${ct.phoneRaw}`} onClick={() => track.clickPhone(lang, 'contact')}>{c.call}</a>
-            <a className="btn btn--outline-light" href={ct.viberLink} onClick={() => track.clickViber(lang, 'contact')}>{c.viber}</a>
-            <button className="btn btn--ghost" type="button" onClick={() => openForm('contact')}>{c.cta}</button>
+            <a className="btn" href={`tel:${ct.phoneRaw}`} onClick={() => track.click(lang, 'phone', 'contacts')}>{c.call}</a>
+            <a className="btn btn--outline-light" href={ct.viberLink} onClick={() => track.click(lang, 'viber', 'contacts')}>{c.viber}</a>
+            <button className="btn btn--ghost" type="button" onClick={() => openForm('contacts')}>{c.cta}</button>
           </div>
         </div>
         <figure className="contact__fig">
@@ -286,7 +286,7 @@ export function Footer() {
         <p className="foot__h">{f.org}</p>
         <p>{f.role}</p>
         {sellerLines.length > 0 && <div className="foot__seller"><span>{f.seller}</span>{sellerLines.map((l) => <span key={l}>{l}</span>)}</div>}
-        <p><a href={`tel:${config.contact.phoneRaw}`} onClick={() => track.clickPhone(lang, 'footer')}>{f.phone}</a></p>
+        <p><a href={`tel:${config.contact.phoneRaw}`} onClick={() => track.click(lang, 'phone', 'footer')}>{f.phone}</a></p>
         <p className="foot__disc">{f.illustr}</p>
         <p className="foot__links">
           {s.privacyUrl && <a href={s.privacyUrl}>{f.privacy}</a>}
@@ -303,7 +303,7 @@ export function StickyCta() {
   const { openForm, modal } = useUi();
   return (
     <div className="sticky" hidden={modal.open}>
-      <button className="btn btn--lg" type="button" onClick={() => openForm('sticky')}>{t.sticky}</button>
+      <button className="btn btn--lg" type="button" onClick={() => openForm('mobile_sticky')}>{t.sticky}</button>
     </div>
   );
 }

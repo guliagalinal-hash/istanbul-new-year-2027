@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSite, useUi } from '../context';
 import { Pic } from './Pic';
+import { track } from '../analytics';
 
 const LS = 'woe_ist_lang';
 export function Header() {
@@ -23,7 +24,12 @@ export function Header() {
             {(['ru', 'bg'] as const).map((l) => l === lang
               ? <span key={l} className="lang__on" aria-current="true" lang={l}>{l.toUpperCase()}</span>
               : <a key={l} href={`${base}${l}/`} hrefLang={l} lang={l} aria-label={l === 'ru' ? t.hdr.ruName : t.hdr.bgName}
-                  onClick={() => { try { localStorage.setItem(LS, l); } catch { /* ignore */ } }}>{l.toUpperCase()}</a>)}
+                  onClick={(e) => {
+                    try { localStorage.setItem(LS, l); } catch { /* ignore */ }
+                    // keep UTM / query string across the language switch
+                    e.preventDefault(); track.languageSwitch(lang, l);
+                    window.setTimeout(() => { location.href = `${base}${l}/${location.search}${location.hash}`; }, 120);
+                  }}>{l.toUpperCase()}</a>)}
           </div>
           <a className="btn btn--sm btn--ghost hdr__contacts" href="#contact">{t.hdr.contacts}</a>
           <button className="btn btn--sm hdr__cta" type="button" onClick={() => openForm('header')}>{t.hdr.cta}</button>
