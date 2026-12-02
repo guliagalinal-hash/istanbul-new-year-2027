@@ -13,7 +13,8 @@ interface Ctx { request: Request; env: Env }
 
 const MAX_BODY = 8_000, RATE_LIMIT = 5, RATE_WINDOW_S = 3600;
 const PHONE_RE = /^\+?[\d\s().-]{6,25}$/;
-const CITIES = ['varna', 'burgas', 'yambol', 'ruse', 'razgrad', 'shumen'];
+const CITIES = ['varna', 'burgas', 'yambol', 'ruse', 'razgrad', 'shumen', 'other'];
+const CITY_RE = /^[\p{L}\p{M}][\p{L}\p{M}\s.'’-]{1,59}$/u;
 const DINNERS = ['undecided', 'gar_gazino', 'bosphorus_cruise', 'no_dinner'];
 const SOURCES = ['header', 'hero', 'dinner_restaurant', 'dinner_cruise', 'no_dinner', 'price', 'extras', 'contacts', 'mobile_sticky'];
 const TOUR_ID = 'istanbul_ny2027';
@@ -34,7 +35,7 @@ const clean = (s: unknown, max: number) => (typeof s === 'string' ? s.replace(/[
 const cell = (s: string) => (/^[=+\-@]/.test(s) ? `'${s}` : s);
 
 export interface Inquiry {
-  tour_id: string; pageLang: 'ru' | 'bg'; name: string; phone: string; city: string; travelers: number; dinner: string;
+  tour_id: string; pageLang: 'ru' | 'bg'; name: string; phone: string; city: string; cityOther: string; travelers: number; dinner: string;
   comment: string; source: string; utm: Record<string, string>; clientTime: string; submissionId: string; pageUrl: string; isTest: boolean;
 }
 export function parse(raw: unknown): { ok: true; d: Inquiry } | { ok: false; field: string } {
@@ -46,6 +47,8 @@ export function parse(raw: unknown): { ok: true; d: Inquiry } | { ok: false; fie
   const phone = clean(r.phone, 25); const digits = phone.replace(/\D/g, '');
   if (!PHONE_RE.test(phone) || digits.length < 6 || digits.length > 15) return { ok: false, field: 'phone' };
   const city = clean(r.city, 20); if (!CITIES.includes(city)) return { ok: false, field: 'city' };
+  const cityOther = city === 'other' ? clean(r.cityOther, 60).replace(/\s+/g, ' ') : '';
+  if (city === 'other' && !CITY_RE.test(cityOther)) return { ok: false, field: 'cityOther' };
   const travelers = Number(r.travelers); if (!Number.isInteger(travelers) || travelers < 1 || travelers > 50) return { ok: false, field: 'travelers' };
   const dinner = clean(r.dinner, 20) || 'undecided'; if (!DINNERS.includes(dinner)) return { ok: false, field: 'dinner' };
   const comment = clean(r.comment, 1000);
@@ -59,7 +62,7 @@ export function parse(raw: unknown): { ok: true; d: Inquiry } | { ok: false; fie
   const isTest = /^\s*test\b/i.test(name);   // test leads: name starts with "TEST"
   const t = Date.parse(clean(r.clientTime, 40));
   const clientTime = Number.isFinite(t) ? new Date(t).toISOString() : '';
-  return { ok: true, d: { tour_id: TOUR_ID, pageLang: r.pageLang, name, phone, city, travelers, dinner, comment, source, utm, clientTime, submissionId, pageUrl, isTest } };
+  return { ok: true, d: { tour_id: TOUR_ID, pageLang: r.pageLang, name, phone, city, cityOther, travelers, dinner, comment, source, utm, clientTime, submissionId, pageUrl, isTest } };
 }
 
 async function sendGoogle(env: Env, d: Inquiry, when: Date): Promise<boolean> {
@@ -67,7 +70,7 @@ async function sendGoogle(env: Env, d: Inquiry, when: Date): Promise<boolean> {
   if (url.protocol !== 'https:' || url.hostname !== 'script.google.com') { console.error('inquiry_error', 'script_host_not_allowed'); return false; }
   const payload = {
     token: env.GOOGLE_SCRIPT_TOKEN, request_type: d.isTest ? 'TEST' : 'LEAD', sheet: 'istanbul_ny2027', tour_name: TOUR_NAME, tour_id: d.tour_id, language: d.pageLang, submitted_at: when.toISOString(), client_time: d.clientTime,
-    name: cell(d.name), phone: cell(d.phone), departure_city: d.city, travelers: d.travelers, dinner: d.dinner, comment: cell(d.comment),
+    name: cell(d.name), phone: cell(d.phone), departure_city: d.city === 'other' ? cell(d.cityOther) : d.city, departure_city_type: d.city === 'other' ? 'other' : 'list', departure_city_custom: d.city === 'other' ? cell(d.cityOther) : '', travelers: d.travelers, dinner: d.dinner, comment: cell(d.comment),
     source: d.source, source_section: d.source, page_url: d.pageUrl, ...d.utm, submission_id: d.submissionId,
   };
   try {

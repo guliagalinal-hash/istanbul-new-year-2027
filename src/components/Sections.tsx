@@ -58,9 +58,8 @@ export function NewYearNight() {
             <Pic id="dinnerGarGazino" className="dinner__img" sizes="(max-width:900px) 100vw, 560px" />
             <div className="dinner__body">
               <h3>{n.gar.name}</h3>
+              <p className="dinner__text">{n.gar.text}</p>
               <p className="dinner__price"><strong>{eur(DINNERS.gar_gazino.price)}</strong> <span>{n.perPerson}</span></p>
-              <p className="dinner__time">{n.gar.time}</p>
-              <ul className="ticks">{n.gar.items.map((x) => <Tick key={x}>{x}</Tick>)}</ul>
               <button className="btn" type="button" onClick={() => pick('dinner_restaurant', 'gar_gazino')}>{n.gar.cta}</button>
             </div>
           </article>
@@ -68,9 +67,8 @@ export function NewYearNight() {
             <Pic id="dinnerCruise" className="dinner__img" sizes="(max-width:900px) 100vw, 560px" />
             <div className="dinner__body">
               <h3>{n.cruise.name}</h3>
-              <p className="dinner__price"><strong>{eur(DINNERS.cruise.priceFrom7)}</strong> <span>{n.cruise.adult}</span></p>
-              <p className="dinner__price dinner__price--2"><strong>{eur(DINNERS.cruise.price2to6)}</strong> <span>{n.cruise.child}</span></p>
-              <p className="dinner__time">{n.cruise.time}</p>
+              <p className="dinner__text">{n.cruise.text}</p>
+              <p className="dinner__price"><span>{n.from}</span> <strong>{eur(DINNERS.cruise.priceFrom)}</strong> <span>{n.perPerson}</span></p>
               <button className="btn" type="button" onClick={() => pick('dinner_cruise', 'bosphorus_cruise')}>{n.cruise.cta}</button>
             </div>
           </article>
@@ -82,7 +80,6 @@ export function NewYearNight() {
           </div>
           <button className="btn btn--outline-light" type="button" onClick={() => pick('no_dinner', 'no_dinner')}>{n.none.cta}</button>
         </article>
-        <p className="small">{n.note}</p>
       </div>
     </section>
   );
@@ -189,9 +186,6 @@ export function PriceBlock() {
     const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { track.viewTour(lang); io.disconnect(); } }, { threshold: 0.4 });
     io.observe(el); return () => io.disconnect();
   }, [lang]);
-  // Hidden until confirmed (see data/pending.ts): discounts and surcharges are intentionally not rendered.
-  const hiddenExtras = [shown(PENDING.discountStudent), shown(PENDING.discountChild12), shown(PENDING.surchargeSingleRoom)].filter((v) => v !== null);
-  void hiddenExtras;
   return (
     <section className="sec sec--dark" id="price" ref={ref}>
       <div className="wrap price">
@@ -276,22 +270,27 @@ export function ContactCard() {
 }
 
 export function Footer() {
-  const { t, lang } = useSite();
+  const { t } = useSite();
   const { openCookieSettings } = useUi();
+  const [legal, setLegal] = useState(false);
   const f = t.footer; const s = config.seller;
   const sellerLines = [s.name, s.address, s.registrationNo, s.licenseInfo].filter(Boolean) as string[];
   return (
     <footer className="foot">
       <div className="wrap foot__in">
         <p className="foot__h">{f.org}</p>
-        <p>{f.role}</p>
-        {sellerLines.length > 0 && <div className="foot__seller"><span>{f.seller}</span>{sellerLines.map((l) => <span key={l}>{l}</span>)}</div>}
-        <p><a href={`tel:${config.contact.phoneRaw}`} onClick={() => track.click(lang, 'phone', 'footer')}>{f.phone}</a></p>
-        <p className="foot__disc">{f.illustr}</p>
         <p className="foot__links">
+          <button type="button" className="linkbtn" aria-expanded={legal} aria-controls="legal" onClick={() => setLegal(!legal)}>{f.legal}</button>
           {s.privacyUrl && <a href={s.privacyUrl}>{f.privacy}</a>}
           <button type="button" className="linkbtn" onClick={openCookieSettings}>{f.cookies}</button>
         </p>
+        <div className={`collapse${legal ? ' is-open' : ''}`} id="legal" {...(legal ? {} : { inert: true })}>
+          <div className="collapse__in foot__legal">
+            {sellerLines.map((l) => <p key={l}>{l}</p>)}
+            <p>{f.legalIns}</p>
+            <p><a href="#conditions" onClick={() => setLegal(false)}>{f.legalCond}</a></p>
+          </div>
+        </div>
         <p className="foot__rights">{f.rights}</p>
       </div>
     </footer>

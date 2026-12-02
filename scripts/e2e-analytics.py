@@ -56,12 +56,12 @@ with sync_playwright() as p:
     blob = json.dumps(ev) + json.dumps(meta(pg)); check('no personal data in GA4/Meta payloads', not any(s in blob for s in ('TEST Person', '123 4567', '88 123', '"y"')))
     pg.click('.modal__ok .btn'); pg.evaluate("document.querySelector('#contact').scrollIntoView()")
     pg.click('#contact .contact__btns a:nth-child(1)', no_wait_after=True) if False else None
-    pg.evaluate("document.querySelectorAll('#contact a').forEach(a=>a.addEventListener('click',e=>e.preventDefault()))"); pg.evaluate("document.querySelector('.foot a[href^=tel]').addEventListener('click',e=>e.preventDefault())")
-    pg.click('#contact .contact__btns a:nth-child(1)'); pg.click('#contact .contact__btns a:nth-child(2)'); pg.click('.foot a[href^=tel]')
+    pg.evaluate("document.querySelectorAll('#contact a').forEach(a=>a.addEventListener('click',e=>e.preventDefault()))")
+    pg.click('#contact .contact__btns a:nth-child(1)'); pg.click('#contact .contact__btns a:nth-child(2)')
     ev = events(pg); cl = [(e['n'], e['p']['source_section']) for e in ev if e['n'].startswith('click_')]; print('    clicks:', cl)
-    check('click_phone/click_viber (contacts) + click_phone (footer)', cl == [('click_phone', 'contacts'), ('click_viber', 'contacts'), ('click_phone', 'footer')])
+    check('click_phone/click_viber in the contacts block (footer no longer duplicates contacts)', cl == [('click_phone', 'contacts'), ('click_viber', 'contacts')])
     mn = [m['n'] for m in meta(pg)]; print('    meta:', mn)
-    check('Meta: PageView, ViewContent, Contact×3, Lead×1', mn.count('PageView') == 1 and mn.count('ViewContent') == 1 and mn.count('Contact') == 3 and mn.count('Lead') == 1)
+    check('Meta: PageView, ViewContent, Contact×2, Lead×1', mn.count('PageView') == 1 and mn.count('ViewContent') == 1 and mn.count('Contact') == 2 and mn.count('Lead') == 1)
     check('Meta events carry tour_id', all(m['p'].get('tour_id') == 'istanbul_ny2027' for m in meta(pg)))
     # language switch keeps UTM, tracks event
     pg.click('.lang a'); pg.wait_for_url('**/bg/**'); check('language_switch navigates and keeps utm query', 'utm_source=fbads' in pg.url, pg.url)
@@ -72,13 +72,13 @@ with sync_playwright() as p:
     check('no GA/Meta requests after reject', not reqs, reqs)
     pg.click('.hdr__cta'); fill_submit(pg); check('lead works after reject, no events sent', not reqs and not events(pg), (reqs, events(pg)))
     # 4 change consent later
-    print('4 change consent'); pg.click('.modal__ok .btn'); pg.click('.foot .linkbtn'); pg.wait_for_selector('.cc__cat')
+    print('4 change consent'); pg.click('.modal__ok .btn'); pg.click('.foot .linkbtn:last-of-type'); pg.wait_for_selector('.cc__cat')
     pg.check('.cc__cat:nth-child(2) input'); pg.click('.cc__btns .btn:nth-child(1)'); pg.wait_for_timeout(700)
     check('analytics-only: GA loaded, Meta NOT loaded', bool(ga(reqs)) and not fb(reqs), reqs)
     check('consent update: analytics granted, ads denied', pg.evaluate('window.dataLayer.filter(a=>a[0]==="consent"&&a[1]==="update").pop()[2].analytics_storage')=='granted' and pg.evaluate('window.dataLayer.filter(a=>a[0]==="consent"&&a[1]==="update").pop()[2].ad_storage')=='denied')
-    pg.click('.foot .linkbtn'); pg.check('.cc__cat:nth-child(3) input'); pg.click('.cc__btns .btn:nth-child(1)'); pg.wait_for_timeout(700)
+    pg.click('.foot .linkbtn:last-of-type'); pg.check('.cc__cat:nth-child(3) input'); pg.click('.cc__btns .btn:nth-child(1)'); pg.wait_for_timeout(700)
     check('marketing granted later → Meta loaded', bool(fb(reqs)))
-    pg.click('.foot .linkbtn'); pg.uncheck('.cc__cat:nth-child(2) input'); pg.uncheck('.cc__cat:nth-child(3) input'); pg.click('.cc__btns .btn:nth-child(1)'); pg.wait_for_timeout(300)
+    pg.click('.foot .linkbtn:last-of-type'); pg.uncheck('.cc__cat:nth-child(2) input'); pg.uncheck('.cc__cat:nth-child(3) input'); pg.click('.cc__btns .btn:nth-child(1)'); pg.wait_for_timeout(300)
     check('revoked → consent update denied + Meta consent revoke', pg.evaluate('window.dataLayer.filter(a=>a[0]==="consent"&&a[1]==="update").pop()[2].analytics_storage')=='denied' and pg.evaluate('(window.fbq.queue||[]).filter(a=>a[0]==="consent").pop()[1]')=='revoke')
     n0 = len(events(pg)); pg.click('.hdr__cta'); pg.wait_for_selector('.modal'); pg.keyboard.press('Escape'); check('no events after revoke', len(events(pg)) == n0); ctx.close()
 

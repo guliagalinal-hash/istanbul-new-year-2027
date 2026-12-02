@@ -107,14 +107,12 @@ p{max-width:64ch}
 .dinners{display:grid;grid-template-columns:1fr 1fr;gap:26px}
 .dinner{background:var(--em-d);border:1px solid rgba(216,195,154,.35);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column}
 .dinner__img{width:100%;aspect-ratio:3/2;object-fit:cover}
-.dinner__body{padding:26px 28px 30px;display:flex;flex-direction:column;gap:6px;flex:1;align-items:flex-start}
-.dinner__body h3{color:var(--champ)}
+.dinner__body{padding:26px 28px 30px;display:flex;flex-direction:column;gap:12px;flex:1;align-items:flex-start}
+.dinner__body h3{color:var(--champ);min-height:2.2em;display:flex;align-items:flex-end;margin:0}
+.dinner__text{flex:1;font-size:17px}
 .dinner__price{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.dinner__price strong{font:600 38px/1 var(--serif)}
-.dinner__price--2 strong{font-size:30px}
-.dinner__time{font-weight:700;letter-spacing:.03em;margin-bottom:6px}
-.dinner .ticks{margin:6px 0 18px}
-.dinner .btn{margin-top:auto}
+.dinner__price strong{font:600 42px/1 var(--serif)}
+.dinner .btn{margin-top:4px}
 .dinner-none{margin-top:26px;display:flex;align-items:center;justify-content:space-between;gap:24px;border:1px solid rgba(216,195,154,.45);border-radius:var(--r);padding:24px 28px}
 .dinner-none h3{color:var(--champ);margin-bottom:4px}
 
@@ -180,12 +178,14 @@ p{max-width:64ch}
 
 /* footer */
 .foot{background:var(--em-d);color:#d6d3c8;padding:52px 0 40px;font-size:14px}
-.foot__in{display:grid;gap:12px}
+.foot__in{display:grid;gap:10px}
 .foot__h{font:600 28px var(--serif);color:var(--ivory)}
 .foot a{color:var(--champ)}.foot__seller{display:grid;gap:3px}
-.foot__disc{max-width:80ch}
 .foot__links{display:flex;gap:22px;flex-wrap:wrap}
 .linkbtn{background:none;border:0;padding:8px 0;min-height:44px;color:var(--champ);text-decoration:underline;cursor:pointer;font-size:14px}
+.foot__legal{display:grid;gap:8px;max-width:70ch}
+.foot__legal>:first-child{margin-top:6px}.foot__legal>:last-child{margin-bottom:10px}
+.foot__legal p{margin:0}
 .foot__rights{opacity:.7}
 
 /* sticky mobile CTA */

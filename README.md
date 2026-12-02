@@ -37,3 +37,6 @@ Meta: PageView, ViewContent, Lead. Персональные данные в со
 ## Данные
 `src/data/*` — числа/даты/города/ужины/программа/экскурсии; `src/content/{ru,bg}.ts` — тексты. Неподтверждённое — `src/data/pending.ts` + `pending-confirmations.md` (скрыто).
 Юридические данные — `src/config.ts → seller` (пусто = не показывается).
+
+## Форма: «Другой город»
+В списке городов выезда есть «Другой город / Друг град» с текстовым полем (2–60 символов, буквы/пробел/точка/апостроф/дефис). Проверка одинакова на клиенте и в `functions/api/inquiry.ts`; в Google Sheets и письмо уходит введённое название (`departure_city`), тип — в `departure_city_type`. Сценарии проверки: `docs/real-submission-tests.md`; аудит текстов: `docs/CONTENT-AUDIT.md`.

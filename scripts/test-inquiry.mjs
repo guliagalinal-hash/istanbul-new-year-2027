@@ -70,6 +70,11 @@ reset(); { await post(body({ pageUrl: 'javascript:alert(1)' })); assert.equal(JS
 for (const src of ['header','hero','dinner_restaurant','dinner_cruise','no_dinner','price','extras','contacts','mobile_sticky']) { reset(); assert.equal((await post(body({ source: src }))).status, 200, src); }
 ok('all 9 form sources accepted'); for (const d of ['undecided','gar_gazino','bosphorus_cruise','no_dinner']) { reset(); assert.equal((await post(body({ dinner: d }))).status, 200, d); } ok('all 4 dinner options accepted');
 reset(); assert.equal((await post(body({ source: 'night_cruise' }))).status, 400); assert.equal((await post(body({ dinner: 'cruise' }))).status, 400); ok('old identifiers (night_cruise / cruise) rejected');
+reset(); { const r = await post(body({ city: 'other', cityOther: "Stara  Zagora" })); assert.equal(r.status, 200); const p = JSON.parse(sc()[0].init.body); assert.equal(p.departure_city, 'Stara Zagora'); assert.equal(p.departure_city_type, 'other'); assert.equal(p.departure_city_custom, 'Stara Zagora'); } ok('"Other city": custom city goes to departure_city (Sheets/e-mail) + type/custom fields');
+reset(); { const r = await post(body({ city: 'other', cityOther: 'Стара Загора' })); assert.equal(r.status, 200); assert.equal(JSON.parse(sc()[0].init.body).departure_city, 'Стара Загора'); } ok('Cyrillic custom city accepted');
+for (const bad of ['', ' ', 'A', '12345', '<script>', '=cmd|x']) { reset(); const r = await post(body({ city: 'other', cityOther: bad })); assert.equal(r.status, 400, JSON.stringify(bad)); assert.equal((await r.json()).field, 'cityOther'); assert.equal(calls.length, 0); }
+ok('city "other" without a valid custom city → 400 (6 bad values)');
+reset(); { await post(body({ city: 'ruse', cityOther: 'Sofia' })); const p = JSON.parse(sc()[0].init.body); assert.equal(p.departure_city, 'ruse'); assert.equal(p.departure_city_custom, ''); } ok('cityOther ignored when a listed city is chosen');
 reset(); mode = 'success'; assert.equal((await post(body())).status, 200); ok('script answering {success:true} is accepted');
 
 for (const m of ['notok', 'html', '500', 'throw']) { reset(); mode = m; const r = await post(body()); assert.equal(r.status, 502, m); assert.equal((await r.json()).ok, false, m); }
