@@ -16,6 +16,10 @@ globalThis.fetch = async (url, init) => {
   if (mode === 'ok') return new Response(JSON.stringify({ ok: true }), { status: 200 });
   if (mode === 'success') return new Response(JSON.stringify({ success: true }), { status: 200 });
   if (mode === 'notok') return new Response(JSON.stringify({ ok: false, error: 'bad token' }), { status: 200 });
+  if (mode === 'status') return new Response(JSON.stringify({ status: 'success' }), { status: 200 });
+  if (mode === 'result') return new Response(JSON.stringify({ result: 'success', row: 5 }), { status: 200 });
+  if (mode === 'text') return new Response('OK', { status: 200 });
+  if (mode === 'staterr') return new Response(JSON.stringify({ status: 'error' }), { status: 200 });
   if (mode === 'html') return new Response('<html>Sign in</html>', { status: 200 });
   if (mode === '500') return new Response('err', { status: 500 });
   throw new Error('unexpected mode');
@@ -77,10 +81,11 @@ ok('city "other" without a valid custom city → 400 (6 bad values)');
 reset(); { await post(body({ city: 'ruse', cityOther: 'Sofia' })); const p = JSON.parse(sc()[0].init.body); assert.equal(p.departure_city, 'ruse'); assert.equal(p.departure_city_custom, ''); } ok('cityOther ignored when a listed city is chosen');
 reset(); mode = 'success'; assert.equal((await post(body())).status, 200); ok('script answering {success:true} is accepted');
 
-for (const m of ['notok', 'html', '500', 'throw']) { reset(); mode = m; const r = await post(body()); assert.equal(r.status, 502, m); assert.equal((await r.json()).ok, false, m); }
+for (const m of ['notok', 'html', '500', 'throw', 'staterr']) { reset(); mode = m; const r = await post(body()); assert.equal(r.status, 502, m); assert.equal((await r.json()).ok, false, m); }
 ok('script not-ok / HTML / HTTP 500 / network error → 502 ok:false (never a false success)');
 
 reset(); { const b = body(); const a = await post(b); const c = await post(b); assert.equal(a.status, 200); assert.equal(c.status, 200); assert.equal((await c.json()).duplicate, true); assert.equal(sc().length, 1); } ok('same submissionId twice → one delivery');
+for (const m of ['status', 'result', 'text']) { reset(); mode = m; const r = await post(body()); assert.equal(r.status, 200, m); } ok('compatible Apps Script answers ({status|result:success}, plain OK) are accepted');
 reset(); { const b = body(); mode = 'notok'; assert.equal((await post(b)).status, 502); mode = 'ok'; assert.equal((await post(b)).status, 200); assert.equal(sc().length, 2); } ok('failed delivery releases the lock → retry works');
 reset(); { const ip = '9.9.9.9'; let last; for (let i = 0; i < 6; i++) last = await post(body(), { ip }); assert.equal(last.status, 429); assert.ok(last.headers.get('Retry-After')); assert.equal(sc().length, 5); } ok('6th request from one IP within an hour → 429');
 

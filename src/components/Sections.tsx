@@ -253,10 +253,12 @@ export function ContactCard() {
           <h2>{c.title}</h2>
           <p className="lead">{c.text}</p>
           <p className="contact__org">{c.org}</p>
-          <p className="contact__phone">{c.phone}: <a href={`tel:${ct.phoneRaw}`} onClick={() => track.click(lang, 'phone', 'contacts')}>{ct.phoneDisplay}</a></p>
+          <p className="contact__phone">{c.phone}: <a href={`tel:${ct.phoneRaw}`} onClick={() => track.click(lang, 'phone', 'contacts')}>{ct.phoneDisplay}</a> · <a href={`mailto:${ct.email}`} onClick={() => track.click(lang, 'email', 'contacts')}>{ct.email}</a></p>
           <div className="contact__btns">
             <a className="btn" href={`tel:${ct.phoneRaw}`} onClick={() => track.click(lang, 'phone', 'contacts')}>{c.call}</a>
             <a className="btn btn--outline-light" href={ct.viberLink} onClick={() => track.click(lang, 'viber', 'contacts')}>{c.viber}</a>
+            <a className="btn btn--outline-light" href={`mailto:${ct.email}`} onClick={() => track.click(lang, 'email', 'contacts')}>{c.email}</a>
+            {ct.telegramLink && <a className="btn btn--outline-light" href={ct.telegramLink} target="_blank" rel="noopener noreferrer" onClick={() => track.click(lang, 'telegram', 'contacts')}>{c.telegram}</a>}
             <button className="btn btn--ghost" type="button" onClick={() => openForm('contacts')}>{c.cta}</button>
           </div>
         </div>
@@ -278,12 +280,14 @@ export function Footer() {
   return (
     <footer className="foot">
       <div className="wrap foot__in">
-        <p className="foot__h">{f.org}</p>
-        <p className="foot__links">
-          <button type="button" className="linkbtn" aria-expanded={legal} aria-controls="legal" onClick={() => setLegal(!legal)}>{f.legal}</button>
-          {s.privacyUrl && <a href={s.privacyUrl}>{f.privacy}</a>}
-          <button type="button" className="linkbtn" onClick={openCookieSettings}>{f.cookies}</button>
-        </p>
+        <div className="foot__row">
+          <span className="foot__h">{f.org}</span>
+          <span className="foot__links">
+            <button type="button" className="linkbtn" aria-expanded={legal} aria-controls="legal" onClick={() => setLegal(!legal)}>{f.legal}</button>
+            {s.privacyUrl && <a href={s.privacyUrl}>{f.privacy}</a>}
+            <button type="button" className="linkbtn" onClick={openCookieSettings}>{f.cookies}</button>
+          </span>
+        </div>
         <div className={`collapse${legal ? ' is-open' : ''}`} id="legal" {...(legal ? {} : { inert: true })}>
           <div className="collapse__in foot__legal">
             {sellerLines.map((l) => <p key={l}>{l}</p>)}
@@ -291,7 +295,6 @@ export function Footer() {
             <p><a href="#conditions" onClick={() => setLegal(false)}>{f.legalCond}</a></p>
           </div>
         </div>
-        <p className="foot__rights">{f.rights}</p>
       </div>
     </footer>
   );

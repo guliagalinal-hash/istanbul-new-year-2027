@@ -10,7 +10,7 @@ export const bg: Dict = {
   skip: 'Към съдържанието',
   brandSub: 'Нова година в Истанбул',
   nav: { night: 'Новогодишна нощ', program: 'Програма', extras: 'Екскурзии', price: 'Цена', departures: 'Тръгване', contact: 'Контакти' },
-  hdr: { cta: 'Изпрати запитване', contacts: 'Контакти', menu: 'Меню', langLabel: 'Език на сайта', ruName: 'Русский', bgName: 'Български' },
+  hdr: { cta: 'Изпрати запитване', contacts: 'Контакти', menu: 'Меню', call: 'Обади се', email: 'Пиши на имейл', viber: 'Пиши във Viber', telegram: 'Пиши в Telegram', quick: 'Бърза връзка' },
   hero: {
     eyebrow: 'Автобусна екскурзия от България',
     h1: 'Нова година 2027 в Истанбул',
@@ -178,6 +178,8 @@ export const bg: Dict = {
     phone: 'Телефон',
     call: 'Обадете се',
     viber: 'Пишете във Viber',
+    email: 'Пишете на имейл',
+    telegram: 'Пишете в Telegram',
     cta: 'Изпрати запитване',
     tagline: '4 дни. Два континента. Една незабравима Нова година.',
   },

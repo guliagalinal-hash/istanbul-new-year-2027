@@ -26,6 +26,9 @@ export const config = {
     phoneRaw: '+359895396896',
     /** Personal Viber chat with the same number. Verify on a real phone before launch (see README). */
     viberLink: 'viber://chat?number=%2B359895396896',
+    email: 'info@worldofethnic.com',
+    /** Telegram is shown only when a verified link is set (not found in the Plovdiv sources — must be confirmed by the owner). */
+    telegramLink: null as string | null,
   },
   /** Legal data of the seller/organiser. null values are not shown. Must be completed before production. */
   seller: { name: null, address: null, registrationNo: null, licenseInfo: null, privacyUrl: null } as SellerInfo,

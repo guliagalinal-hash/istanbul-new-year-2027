@@ -51,7 +51,10 @@ with sync_playwright() as p:
         check('custom city sent', sent and sent[0]['city'] == 'other' and sent[0]['cityOther'] == 'Стара Загора', sent)
         pg.click('.modal__ok .btn'); pg.click('.hdr__cta'); pg.wait_for_selector('.modal'); pg.select_option('#f-city', 'varna'); check('custom field disappears for a listed city', pg.locator('input[name=cityOther]').count() == 0); pg.keyboard.press('Escape')
         # contacts
-        hrefs = pg.eval_on_selector_all('#contact a', 'e=>e.map(a=>a.getAttribute("href"))'); check('contact links: tel + viber + tel', hrefs[:3] == ['tel:+359895396896', 'tel:+359895396896', 'viber://chat?number=%2B359895396896'] or set(hrefs) >= {'tel:+359895396896', 'viber://chat?number=%2B359895396896'}, hrefs)
+        hrefs = pg.eval_on_selector_all('#contact a', 'e=>e.map(a=>a.getAttribute("href"))'); check('contact links: tel + viber + tel', set(hrefs) >= {'tel:+359895396896', 'mailto:info@worldofethnic.com', 'viber://chat?number=%2B359895396896'}, hrefs)
+        hh = pg.eval_on_selector_all('.qc a', 'e=>e.map(a=>a.getAttribute("href"))'); check('header icons: tel, mailto, viber (no telegram without verified link)', hh == ['tel:+359895396896', 'mailto:info@worldofethnic.com', 'viber://chat?number=%2B359895396896'], hh)
+        check('no lang switcher, no "Выезд/Тръгване" menu item', pg.locator('.lang').count() == 0 and pg.locator('.nav a[href="#departures"]').count() == 0)
+        check('footer: one compact row, no phone/email duplicate', pg.locator('.foot').inner_text().count('359') == 0 and pg.locator('.foot').inner_text().count('@') == 0 and pg.locator('.foot .foot__row').count() == 1)
         check('no JavaScript errors', not [e for e in errs if 'Failed to load resource' not in e], errs); ctx.close()
         for w in (1920, 1440, 1280, 1200, 1130, 1024, 768, 430, 390, 360, 320):
             ctx = b.new_context(viewport={'width': w, 'height': 800}); pg = ctx.new_page(); pg.goto(f'{BASE}/{lang}/'); pg.wait_for_timeout(300)

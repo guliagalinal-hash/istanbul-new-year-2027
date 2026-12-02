@@ -76,9 +76,13 @@ async function sendGoogle(env: Env, d: Inquiry, when: Date): Promise<boolean> {
   try {
     const res = await fetch(url.toString(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), redirect: 'follow' });
     if (!res.ok) { console.error('inquiry_error', 'script_status', res.status); return false; }
-    const data = (await res.json().catch(() => null)) as { ok?: unknown; success?: unknown } | null;
-    const ok = !!data && (data.ok === true || data.success === true);   // anything else is NOT a success
-    if (!ok) console.error('inquiry_error', 'script_not_ok');
+    const raw = await res.text();
+    let data: Record<string, unknown> | null = null; try { const j = JSON.parse(raw); data = j && typeof j === 'object' ? j as Record<string, unknown> : null; } catch { /* not JSON */ }
+    const yes = (v: unknown) => v === true || (typeof v === 'string' && ['ok', 'success', 'true'].includes(v.trim().toLowerCase()));
+    // Accepts the common Apps Script answers ({ok:true} / {success:true} / {status|result:'ok'|'success'} / plain "ok"); explicit errors never pass.
+    const failed = !!data && (data.ok === false || data.success === false || (typeof data.error === 'string' && data.error !== '') || ['error', 'fail', 'failed'].includes(String(data.status ?? data.result ?? '').toLowerCase()));
+    const ok = !failed && (data ? yes(data.ok) || yes(data.success) || yes(data.status) || yes(data.result) : yes(raw));
+    if (!ok) console.error('inquiry_error', 'script_not_ok', data ? 'json' : (/^\s*<(!doctype|html)/i.test(raw) ? 'html_page' : 'text'));
     return ok;
   } catch { console.error('inquiry_error', 'script_unreachable'); return false; }
 }

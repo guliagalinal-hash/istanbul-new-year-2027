@@ -26,7 +26,8 @@ with sync_playwright() as p:
             ctx.close()
     # 2 root redirect + language memory
     ctx = b.new_context(); pg = ctx.new_page(); pg.goto(BASE + '/'); pg.wait_for_url('**/bg/**', timeout=5000); check('root → /bg/ by default', '/bg/' in pg.url)
-    pg.click('.lang a'); pg.wait_for_url('**/ru/**'); check('switcher → /ru/', '/ru/' in pg.url)
+    check('no language switcher anywhere', pg.locator('.lang').count() == 0)
+    pg.goto(BASE + '/ru/'); pg.wait_for_timeout(300); check('/ru/ opens directly', '/ru/' in pg.url)
     pg.goto(BASE + '/'); pg.wait_for_url('**/ru/**', timeout=5000); check('root remembers chosen language (ru)', '/ru/' in pg.url)
     ctx.close()
     # 3 consent gating

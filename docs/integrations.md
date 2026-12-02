@@ -51,3 +51,11 @@ Events Manager → пиксель `2341022143400167` → Test events → отк�
 `token, request_type (LEAD|TEST), sheet, tour_name, tour_id, language, submitted_at, client_time, name, phone, departure_city, travelers, dinner, comment, source, source_section, page_url, utm_source, utm_medium, utm_campaign, utm_content, utm_term, submission_id`.
 Заявка с именем, начинающимся с `TEST`, получает `request_type=TEST`. Успех показывается только при ответе скрипта `{"ok":true}`.
 Чтобы подключить механизм Пловдива, нужны: исходный код скрипта (без токенов), URL развёртывания и имя токена — см. отчёт. Если скрипт Пловдива нельзя расширить, используйте `docs/google-apps-script.example.gs` как отдельный скрипт того же владельца, с отдельным листом `Istanbul NY2027` и тем же получателем.
+
+## Если форма на Preview выдаёт ошибку отправки
+Сервер отвечает пользователю одним сообщением, причина — в логах Pages Function (Cloudflare → Pages → Functions → Real-time logs), без персональных данных:
+- `not_configured` (HTTP 503) — на **Preview** не заданы `GOOGLE_SCRIPT_URL` / `GOOGLE_SCRIPT_TOKEN` (переменные Production на Preview не распространяются; Settings → Variables → Preview).
+- `script_status NNN` / `script_not_ok html_page` — Apps Script не развёрнут как «Web app, доступ: Anyone», либо URL от старой версии развёртывания, либо вместо JSON пришла страница входа Google.
+- `script_not_ok json` — скрипт вернул `ok:false`/`error` (чаще всего неверный токен).
+- `forbidden` (403) — запрос с чужого Origin (нужен тот же адрес сайта или `ALLOWED_ORIGINS`).
+Принимаемые ответы скрипта: `{ok:true}`, `{success:true}`, `{status|result:'success'|'ok'}`, простой текст `OK`.

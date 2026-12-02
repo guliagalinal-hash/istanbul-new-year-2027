@@ -63,9 +63,16 @@ with sync_playwright() as p:
     mn = [m['n'] for m in meta(pg)]; print('    meta:', mn)
     check('Meta: PageView, ViewContent, Contact×2, Lead×1', mn.count('PageView') == 1 and mn.count('ViewContent') == 1 and mn.count('Contact') == 2 and mn.count('Lead') == 1)
     check('Meta events carry tour_id', all(m['p'].get('tour_id') == 'istanbul_ny2027' for m in meta(pg)))
-    # language switch keeps UTM, tracks event
-    pg.click('.lang a'); pg.wait_for_url('**/bg/**'); check('language_switch navigates and keeps utm query', 'utm_source=fbads' in pg.url, pg.url)
-    check('UTM persisted in sessionStorage after consent, reused on the other language', 'fbads' in (pg.evaluate('sessionStorage.getItem("woe_ist_utm")') or ''))
+    check('no language switcher in header', pg.locator('.lang').count() == 0)
+    check('UTM persisted in sessionStorage after consent', 'fbads' in (pg.evaluate('sessionStorage.getItem("woe_ist_utm")') or ''))
+    # header quick-contact icons are tracked (section=header)
+    pg.evaluate("document.querySelectorAll('.qc a').forEach(a=>a.addEventListener('click',e=>e.preventDefault()))")
+    for i in (1, 2, 3): pg.click(f'.qc a:nth-child({i})')
+    hc = [(e['n'], e['p']['source_section']) for e in events(pg) if e['p'].get('source_section') == 'header' and e['n'].startswith('click_')]
+    check('header icons track click_phone/click_email/click_viber', hc == [('click_phone', 'header'), ('click_email', 'header'), ('click_viber', 'header')], hc)
+    pg.evaluate("document.querySelectorAll('#contact a').forEach(a=>a.addEventListener('click',e=>e.preventDefault()))")
+    pg.click('#contact a[href^=mailto]')
+    check('contact block email tracked', ('click_email', 'contacts') in [(e['n'], e['p']['source_section']) for e in events(pg) if e['p'].get('source_section')])
     ctx.close()
 
     print('3 reject all'); ctx, pg, reqs = page(b, BASE + '/ru/'); pg.click('.cc__btns .btn:nth-child(2)'); pg.wait_for_timeout(600)

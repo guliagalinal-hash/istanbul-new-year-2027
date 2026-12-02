@@ -8,7 +8,7 @@ export const ru = {
   skip: 'Перейти к содержимому',
   brandSub: 'Новый год в Стамбуле',
   nav: { night: 'Новогодняя ночь', program: 'Программа', extras: 'Экскурсии', price: 'Стоимость', departures: 'Выезд', contact: 'Контакты' },
-  hdr: { cta: 'Оставить заявку', contacts: 'Контакты', menu: 'Меню', langLabel: 'Язык сайта', ruName: 'Русский', bgName: 'Български' },
+  hdr: { cta: 'Оставить заявку', contacts: 'Контакты', menu: 'Меню', call: 'Позвонить', email: 'Написать на email', viber: 'Написать в Viber', telegram: 'Написать в Telegram', quick: 'Быстрая связь' },
   hero: {
     eyebrow: 'Автобусный тур из Болгарии',
     h1: 'Новый год 2027 в Стамбуле',
@@ -176,6 +176,8 @@ export const ru = {
     phone: 'Телефон',
     call: 'Позвонить',
     viber: 'Написать в Viber',
+    email: 'Написать на email',
+    telegram: 'Написать в Telegram',
     cta: 'Оставить заявку',
     tagline: '4 дня. Два континента. Один незабываемый Новый год.',
   },
