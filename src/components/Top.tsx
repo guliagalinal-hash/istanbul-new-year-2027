@@ -23,7 +23,7 @@ export function Header() {
   return (
     <header className="hdr">
       <div className="wrap hdr__in">
-        <a className="brand" href="#top" onClick={close}>World of Ethnic<span> · {t.brandSub}</span></a>
+        <a className="brand" href="#top" onClick={close}>{t.brandSub}</a>
         <nav className={`nav${open ? ' is-open' : ''}`} id="nav" aria-label={t.hdr.menu}>
           {items.map(([k, href]) => <a key={k} href={href} onClick={close}>{t.nav[k as keyof typeof t.nav]}</a>)}
           <a href="#contact" className="nav__contact" onClick={close}>{t.hdr.contacts}</a>
