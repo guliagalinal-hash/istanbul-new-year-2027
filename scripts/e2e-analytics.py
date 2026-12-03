@@ -11,15 +11,18 @@ def check(name, cond, extra=''):
 def page(b, url, w=1280, h=900):
     ctx = b.new_context(viewport={'width': w, 'height': h}); pg = ctx.new_page(); reqs = []
     pg.on('request', lambda r: reqs.append(r.url) if any(x in r.url for x in ('googletagmanager', 'google-analytics', 'facebook', 'doubleclick')) else None)
-    pg.route(lambda u: any(x in u for x in ('googletagmanager.com', 'google-analytics.com', 'connect.facebook.net')), lambda r: r.fulfill(status=200, content_type='text/javascript', body='/* stub */'))
+    pg.route(lambda u: any(x in u for x in ('googletagmanager.com', 'google-analytics.com', 'connect.facebook.net')), lambda r: r.fulfill(status=200, content_type='text/javascript', body=FB if 'facebook' in r.request.url else '/* stub */'))
     pg.route('**/api/inquiry', lambda r: r.fulfill(status=200, content_type='application/json', body='{"ok":true}'))
     pg.goto(url); pg.wait_for_timeout(600)
     return ctx, pg, reqs
+# Mimics the real fbevents.js: drains the stub queue and sets callMethod. Calls that stay in fbq.queue (never processed) are NOT visible in __fbcalls.
+FB = "(function(){var f=window.fbq,L=window.__fbcalls=[];var q=f.queue.slice();f.queue=[];f.callMethod=function(){L.push(Array.prototype.slice.call(arguments))};q.forEach(function(a){f.callMethod.apply(f,a)})})();"
 ga = lambda reqs: [u for u in reqs if 'googletagmanager.com/gtag/js' in u]
 gtm = lambda reqs: [u for u in reqs if 'gtm.js' in u]
 fb = lambda reqs: [u for u in reqs if 'connect.facebook.net' in u]
 events = lambda pg: pg.evaluate('window.dataLayer.filter(x=>x[0]==="event").map(x=>({n:x[1],p:x[2]}))')
-meta = lambda pg: pg.evaluate('(window.fbq&&window.fbq.queue||[]).filter(a=>a[0]==="track"||a[0]==="trackCustom").map(a=>({n:a[1],p:a[2]}))')
+meta = lambda pg: pg.evaluate('(window.__fbcalls||[]).filter(a=>a[0]==="track"||a[0]==="trackCustom").map(a=>({n:a[1],p:a[2],o:a[3]}))')
+fbq_stuck = lambda pg: pg.evaluate('(window.fbq&&window.fbq.queue||[]).length')
 def fill_submit(pg, name='TEST Person'):
     pg.fill('#f-name', name); pg.fill('#f-phone', '+359 88 123 4567'); pg.select_option('#f-city', 'varna'); pg.check('input[name=consent]'); pg.click('.modal button[type=submit]')
     try: pg.wait_for_selector('.modal__ok', timeout=5000)
@@ -36,7 +39,7 @@ with sync_playwright() as p:
     print('2 accept all'); ctx, pg, reqs = page(b, BASE + '/ru/?utm_source=fbads&utm_medium=paid&utm_campaign=ist&utm_content=a&utm_term=b')
     pg.click('.cc__btns .btn:nth-child(1)'); pg.wait_for_timeout(700)
     check('gtag.js for G-SW76R8YGJQ loaded', any('id=G-SW76R8YGJQ' in u for u in ga(reqs)), reqs); check('no GTM container loaded (no duplicates)', not gtm(reqs)); check('Meta fbevents loaded', bool(fb(reqs)))
-    check('pixel id initialised: 2341022143400167', pg.evaluate('(window.fbq.queue||[]).some(a=>a[0]==="init"&&a[1]==="2341022143400167")'))
+    check('pixel id initialised: 2341022143400167', pg.evaluate('(window.__fbcalls||[]).some(a=>a[0]==="init"&&a[1]==="2341022143400167")'))
     check('GA4 config uses send_page_view:false (no auto page_view duplicate)', pg.evaluate('window.dataLayer.some(a=>a[0]==="config"&&a[1]==="G-SW76R8YGJQ"&&a[2].send_page_view===false)'))
     pg.evaluate("document.querySelector('#price').scrollIntoView()"); pg.wait_for_timeout(600)
     pg.click('#program .more'); pg.wait_for_timeout(200)
@@ -57,11 +60,13 @@ with sync_playwright() as p:
     pg.click('.modal__ok .btn'); pg.evaluate("document.querySelector('#contact').scrollIntoView()")
     pg.click('#contact .contact__btns a:nth-child(1)', no_wait_after=True) if False else None
     pg.evaluate("document.querySelectorAll('#contact a').forEach(a=>a.addEventListener('click',e=>e.preventDefault()))")
-    pg.click('#contact .contact__btns a:nth-child(1)'); pg.click('#contact .contact__btns a:nth-child(2)')
+    pg.click('#contact .contact__btns a:nth-child(1)'); pg.click('#contact .contact__btns a:nth-child(2)'); pg.click('#contact a[href^=mailto]')
     ev = events(pg); cl = [(e['n'], e['p']['source_section']) for e in ev if e['n'].startswith('click_')]; print('    clicks:', cl)
-    check('click_phone/click_viber in the contacts block (footer no longer duplicates contacts)', cl == [('click_phone', 'contacts'), ('click_viber', 'contacts')])
+    check('click_phone/click_viber in the contacts block (footer no longer duplicates contacts)', cl == [('click_phone', 'contacts'), ('click_viber', 'contacts'), ('click_email', 'contacts')], cl)
     mn = [m['n'] for m in meta(pg)]; print('    meta:', mn)
-    check('Meta: PageView, ViewContent, Contact×2, Lead×1', mn.count('PageView') == 1 and mn.count('ViewContent') == 1 and mn.count('Contact') == 2 and mn.count('Lead') == 1)
+    check('Meta: PageView, ViewContent, Contact×3, Lead×1', mn.count('PageView') == 1 and mn.count('ViewContent') == 1 and mn.count('Contact') == 3 and mn.count('Lead') == 1, mn)
+    check('Meta Contact for phone, viber, email (contact_method)', [m['p'].get('contact_method') for m in meta(pg) if m['n'] == 'Contact'] == ['phone', 'viber', 'email'])
+    check('Meta Lead sent AFTER page load, processed (not stuck in fbq queue), eventID = lead:<submissionId>', fbq_stuck(pg) == 0 and any(m['n'] == 'Lead' and str((m.get('o') or {}).get('eventID', '')).startswith('lead:') and m['p'].get('content_ids') == ['istanbul_ny2027'] for m in meta(pg)))
     check('Meta events carry tour_id', all(m['p'].get('tour_id') == 'istanbul_ny2027' for m in meta(pg)))
     check('no language switcher in header', pg.locator('.lang').count() == 0)
     check('UTM persisted in sessionStorage after consent', 'fbads' in (pg.evaluate('sessionStorage.getItem("woe_ist_utm")') or ''))
@@ -86,7 +91,7 @@ with sync_playwright() as p:
     pg.click('.foot .linkbtn:last-of-type'); pg.check('.cc__cat:nth-child(3) input'); pg.click('.cc__btns .btn:nth-child(1)'); pg.wait_for_timeout(700)
     check('marketing granted later → Meta loaded', bool(fb(reqs)))
     pg.click('.foot .linkbtn:last-of-type'); pg.uncheck('.cc__cat:nth-child(2) input'); pg.uncheck('.cc__cat:nth-child(3) input'); pg.click('.cc__btns .btn:nth-child(1)'); pg.wait_for_timeout(300)
-    check('revoked → consent update denied + Meta consent revoke', pg.evaluate('window.dataLayer.filter(a=>a[0]==="consent"&&a[1]==="update").pop()[2].analytics_storage')=='denied' and pg.evaluate('(window.fbq.queue||[]).filter(a=>a[0]==="consent").pop()[1]')=='revoke')
+    check('revoked → consent update denied + Meta consent revoke', pg.evaluate('window.dataLayer.filter(a=>a[0]==="consent"&&a[1]==="update").pop()[2].analytics_storage')=='denied' and pg.evaluate('(window.__fbcalls||[]).filter(a=>a[0]==="consent").pop()[1]')=='revoke')
     n0 = len(events(pg)); pg.click('.hdr__cta'); pg.wait_for_selector('.modal'); pg.keyboard.press('Escape'); check('no events after revoke', len(events(pg)) == n0); ctx.close()
 
     print('5 server error: no Lead, data kept, retry'); ctx, pg, reqs = page(b, BASE + '/bg/'); pg.click('.cc__btns .btn:nth-child(1)'); pg.wait_for_timeout(500)
