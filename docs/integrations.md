@@ -59,3 +59,8 @@ Events Manager → пиксель `2341022143400167` → Test events → отк�
 - `script_not_ok json` — скрипт вернул `ok:false`/`error` (чаще всего неверный токен).
 - `forbidden` (403) — запрос с чужого Origin (нужен тот же адрес сайта или `ALLOWED_ORIGINS`).
 Принимаемые ответы скрипта: `{ok:true}`, `{success:true}`, `{status|result:'success'|'ok'}`, простой текст `OK`.
+
+## Meta: почему не уходил Lead (исправлено)
+Собственная заглушка `fbq` всегда складывала вызовы в `fbq.queue` и не проверяла `callMethod`. Библиотека `fbevents.js` обрабатывает очередь один раз при загрузке: поэтому `PageView` (вызванный до загрузки) уходил, а всё, что вызывалось позже — `Lead`, `ViewContent`, `Contact` — оставалось в очереди и не отправлялось. Теперь используется стандартная заглушка Meta (`callMethod`/`push`/`version`), `consent` вызывается до `init`, `Lead` и `Contact` дедуплицируются по `eventID`.
+Как проверять в Network: фильтр `facebook.com/tr`, поле `ev=Lead` / `ev=Contact` (длинные запросы Meta может отправлять POST — смотрите Payload). В Events Manager → Test events: Lead после отправки заявки; Contact при кликах на телефон, Viber, email.
+Тесты (`scripts/e2e-analytics.py`) теперь имитируют реальный `fbevents.js` (callMethod), поэтому прежняя ошибка ими ловится.

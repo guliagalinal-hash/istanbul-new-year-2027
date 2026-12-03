@@ -75,11 +75,13 @@ function loadMeta() {
   const id = config.analytics.metaPixelId; if (!id) return;
   metaLoaded = true; const w = window as W;
   if (!w.fbq) {
-    const n = function (...a: unknown[]) { (n as unknown as { queue: unknown[] }).queue.push(a); } as unknown as NonNullable<W['fbq']>;
-    n.queue = []; n.loaded = true; w.fbq = n; w._fbq = n;
+    // Standard Meta stub: once fbevents.js has loaded it sets callMethod, so every later call (Lead, Contact…) is processed, not queued forever.
+    type Stub = NonNullable<W['fbq']> & { callMethod?: (...a: unknown[]) => void; push?: unknown; version?: string };
+    const n: Stub = function (this: unknown, ..._a: unknown[]) { const s = n as Stub; if (s.callMethod) s.callMethod.apply(s, arguments as unknown as unknown[]); else s.queue!.push(arguments); } as Stub;
+    n.push = n; n.loaded = true; n.version = '2.0'; n.queue = []; w.fbq = n; w._fbq = n;
     const s = document.createElement('script'); s.async = true; s.src = 'https://connect.facebook.net/en_US/fbevents.js'; document.head.appendChild(s);
   }
-  w.fbq('init', id); w.fbq('consent', 'grant');
+  w.fbq('consent', 'grant'); w.fbq('init', id);
 }
 
 // Events requested before a consent decision are kept in memory (no storage, no network) and sent only after consent is granted.
@@ -100,7 +102,7 @@ function emit(e: Ev) {
   }
   if (metaOn && w.fbq && !(e.once && sent.has(`${e.once}:m`))) {
     if (e.once) sent.add(`${e.once}:m`);
-    w.fbq(e.meta!.custom ? 'trackCustom' : 'track', e.meta!.event, { content_name: TOUR.id, tour_id: TOUR.id, content_category: 'tour', ...(e.meta!.params ?? {}) });
+    w.fbq(e.meta!.custom ? 'trackCustom' : 'track', e.meta!.event, { content_name: TOUR.id, tour_id: TOUR.id, content_category: 'tour', ...(e.meta!.params ?? {}) }, e.once ? { eventID: e.once } : undefined);
   }
 }
 
@@ -111,18 +113,18 @@ export type ClickKind = 'phone' | 'viber' | 'email' | 'telegram';
 
 export const track = {
   pageView: (lang: string) => emit({ name: 'page_view', params: { ...base(lang), page_title: document.title }, meta: { event: 'PageView' }, once: 'page_view' }),
-  viewTour: (lang: string) => emit({ name: 'view_tour', params: { ...base(lang, 'price'), value: TOUR.basePrice, currency: TOUR.currency }, meta: { event: 'ViewContent', params: { content_ids: TOUR.id, content_type: 'product', value: TOUR.basePrice, currency: TOUR.currency } }, once: 'view_tour' }),
+  viewTour: (lang: string) => emit({ name: 'view_tour', params: { ...base(lang, 'price'), value: TOUR.basePrice, currency: TOUR.currency }, meta: { event: 'ViewContent', params: { content_ids: [TOUR.id], content_type: 'product', value: TOUR.basePrice, currency: TOUR.currency } }, once: 'view_tour' }),
   openForm: (lang: string, section: string) => emit({ name: 'open_form', params: base(lang, section) }),
   formStart: (lang: string, section: string, openId: number) => emit({ name: 'form_start', params: base(lang, section), once: `form_start:${openId}` }),
   formSubmit: (lang: string, section: string) => emit({ name: 'form_submit', params: base(lang, section) }),
   formError: (lang: string, section: string, errorType: string) => emit({ name: 'form_error', params: { ...base(lang, section), error_type: errorType } }),
   lead: (lang: string, p: { section: string; dinner: string; city: string; travelers: number; submissionId: string }) =>
-    emit({ name: 'generate_lead', params: { ...base(lang, p.section), dinner_option: p.dinner, departure_city: p.city, travelers: p.travelers, ...utm }, meta: { event: 'Lead', params: { content_ids: TOUR.id } }, once: `lead:${p.submissionId}` }),
+    emit({ name: 'generate_lead', params: { ...base(lang, p.section), dinner_option: p.dinner, departure_city: p.city, travelers: p.travelers, ...utm }, meta: { event: 'Lead', params: { content_ids: [TOUR.id], content_type: 'product' } }, once: `lead:${p.submissionId}` }),
   selectDinner: (lang: string, dinner: string, section: string) => emit({ name: 'select_new_year_dinner', params: { ...base(lang, section), dinner_option: dinner } }),
   expandItinerary: (lang: string, day: number) => emit({ name: 'expand_itinerary', params: { ...base(lang, 'itinerary'), day_number: day } }),
   languageSwitch: (lang: string, to: string) => emit({ name: 'language_switch', params: { ...base(lang, 'header'), language_from: lang, language_to: to, transport_type: 'beacon' } }),
   click: (lang: string, kind: ClickKind, section: string) => emit({
     name: `click_${kind}`, params: base(lang, section),
-    meta: kind === 'phone' || kind === 'viber' ? { event: 'Contact', params: { contact_method: kind } } : null,
+    meta: kind === 'telegram' ? null : { event: 'Contact', params: { contact_method: kind, source_section: section } },
   }),
 };
