@@ -26,7 +26,8 @@ with sync_playwright() as p:
             ctx.close()
     # 2 root redirect + language memory
     ctx = b.new_context(); pg = ctx.new_page(); pg.goto(BASE + '/'); pg.wait_for_url('**/bg/**', timeout=5000); check('root → /bg/ by default', '/bg/' in pg.url)
-    pg.click('.lang a'); pg.wait_for_url('**/ru/**'); check('switcher → /ru/', '/ru/' in pg.url)
+    check('no language switcher anywhere', pg.locator('.lang').count() == 0)
+    pg.goto(BASE + '/ru/'); pg.wait_for_timeout(300); check('/ru/ opens directly', '/ru/' in pg.url)
     pg.goto(BASE + '/'); pg.wait_for_url('**/ru/**', timeout=5000); check('root remembers chosen language (ru)', '/ru/' in pg.url)
     ctx.close()
     # 3 consent gating
@@ -49,7 +50,7 @@ with sync_playwright() as p:
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200); check('Esc closes modal', pg.locator('.modal').count() == 0)
     pg.click('.hero .btn:not(.btn--ghost)'); pg.wait_for_selector('.modal'); pg.mouse.click(5, 5); pg.wait_for_timeout(200); check('click outside closes modal', pg.locator('.modal').count() == 0)
     pg.click('#night .dinner:nth-of-type(2) .btn'); pg.wait_for_selector('.modal')
-    check('dinner choice passed to the form (cruise)', pg.input_value('#f-dinner') == 'cruise')
+    check('dinner choice passed to the form (cruise)', pg.input_value('#f-dinner') == 'bosphorus_cruise')
     check('form has exactly: name, phone, city, travelers, dinner, comment, consent', pg.eval_on_selector_all('.modal form input:not([name=website]), .modal form select, .modal form textarea', 'e=>e.map(x=>x.name).join(",")') == 'name,phone,city,travelers,dinner,comment,consent')
     pg.click('.modal button[type=submit]'); pg.wait_for_timeout(200)
     check('validation errors shown, nothing sent', pg.locator('.modal .err').count() >= 3)
@@ -60,7 +61,7 @@ with sync_playwright() as p:
     pg.fill('#f-name', 'Test Person'); pg.fill('#f-phone', '+359 88 123 4567'); pg.select_option('#f-city', 'yambol'); pg.check('input[name=consent]')
     pg.dblclick('.modal button[type=submit]'); pg.wait_for_selector('.modal__ok', timeout=5000)
     check('success message after server ok', True); check('double click → exactly one request', len(sent) == 1, len(sent))
-    s = sent[0]; check('payload: tour_id/lang/source/dinner/city', s['tour_id'] == 'istanbul_ny2027' and s['pageLang'] == 'ru' and s['source'] == 'night_cruise' and s['dinner'] == 'cruise' and s['city'] == 'yambol', s)
+    s = sent[0]; check('payload: tour_id/lang/source/dinner/city', s['tour_id'] == 'istanbul_ny2027' and s['pageLang'] == 'ru' and s['source'] == 'dinner_cruise' and s['dinner'] == 'bosphorus_cruise' and s['city'] == 'yambol', s)
     ev = pg.evaluate('JSON.stringify(window.dataLayer.filter(x=>x[0]==="event"||(x.length&&x[0]==="event")))')
     ctx.close()
     # 5 failure must not show success

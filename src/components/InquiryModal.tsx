@@ -7,10 +7,11 @@ import { DEPARTURES, type CityId } from '../data/departures';
 import { DINNER_IDS, type DinnerId } from '../data/dinners';
 
 const PHONE_RE = /^\+?[\d\s().-]{6,25}$/;
+const CITY_RE = /^[\p{L}\p{M}][\p{L}\p{M}\s.'’-]{1,59}$/u;
 const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`);
 type Status = 'idle' | 'sending' | 'ok' | 'error' | 'rate';
-interface Vals { name: string; phone: string; city: '' | CityId; travelers: string; dinner: DinnerId; comment: string; consent: boolean; website: string }
-const empty = (dinner: DinnerId): Vals => ({ name: '', phone: '', city: '', travelers: '2', dinner, comment: '', consent: false, website: '' });
+interface Vals { name: string; phone: string; city: '' | CityId | 'other'; cityOther: string; travelers: string; dinner: DinnerId; comment: string; consent: boolean; website: string }
+const empty = (dinner: DinnerId): Vals => ({ name: '', phone: '', city: '', cityOther: '', travelers: '2', dinner, comment: '', consent: false, website: '' });
 
 export function InquiryModal() {
   const { t, lang } = useSite();
@@ -21,13 +22,17 @@ export function InquiryModal() {
   const [status, setStatus] = useState<Status>('idle');
   const subId = useRef(newId());
   const busy = useRef(false);
+  const openId = useRef(0);
   const dlg = useRef<HTMLDivElement>(null);
+  const started = useRef(false);
   const opener = useRef<Element | null>(null);
 
   // (re)open: fresh form with the chosen dinner, new idempotency key
   useEffect(() => {
     if (!modal.open) return;
     opener.current = document.activeElement;
+    openId.current += 1; started.current = false;
+    track.openForm(lang, modal.source);
     if (status === 'ok' || status === 'idle' || status === 'rate') { setV(empty(modal.dinner)); setErrs({}); setStatus('idle'); subId.current = newId(); }
     else setV((x) => ({ ...x, dinner: modal.dinner }));
     document.body.classList.add('modal-open');
@@ -52,8 +57,7 @@ export function InquiryModal() {
     return () => document.removeEventListener('keydown', onKey);
   }, [modal.open, closeForm]);
 
-  const started = useRef(false);
-  const start = () => { if (!started.current) { started.current = true; track.formStart(lang, modal.source); } };
+  const start = () => { if (!started.current) { started.current = true; track.formStart(lang, modal.source, openId.current); } };
   const set = <K extends keyof Vals>(k: K, val: Vals[K]) => setV((x) => ({ ...x, [k]: val }));
 
   function validate(): Partial<Record<keyof Vals, string>> {
@@ -62,6 +66,7 @@ export function InquiryModal() {
     const digits = v.phone.replace(/\D/g, '');
     if (!PHONE_RE.test(v.phone.trim()) || digits.length < 6 || digits.length > 15) e.phone = f.errPhone;
     if (!v.city) e.city = f.errCity;
+    if (v.city === 'other' && !CITY_RE.test(v.cityOther.trim())) e.cityOther = f.errCityOther;
     const n = Number(v.travelers); if (!Number.isInteger(n) || n < 1 || n > 50) e.travelers = f.errTravelers;
     if (!v.consent) e.consent = f.errConsent;
     return e;
@@ -72,20 +77,21 @@ export function InquiryModal() {
     if (busy.current) return;                       // blocks double submit
     const e = validate(); setErrs(e);
     if (Object.keys(e).length) { dlg.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus(); return; }
-    busy.current = true; setStatus('sending');
+    busy.current = true; setStatus('sending'); track.formSubmit(lang, modal.source);
     const body = {
-      tour_id: TOUR.id, pageLang: lang, name: v.name.trim(), phone: v.phone.trim(), city: v.city, travelers: Number(v.travelers),
+      tour_id: TOUR.id, pageLang: lang, name: v.name.trim(), phone: v.phone.trim(), city: v.city, cityOther: v.city === 'other' ? v.cityOther.trim() : '', travelers: Number(v.travelers),
       dinner: v.dinner, comment: v.comment.trim(), consent: true, source: modal.source, utm: getUtm(),
       clientTime: new Date().toISOString(), submissionId: subId.current, website: v.website,
+      pageUrl: location.origin + location.pathname,
     };
     try {
       const res = await fetch(config.formEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const data = await res.json().catch(() => null) as { ok?: boolean } | null;
       if (res.ok && data && data.ok === true) {
         setStatus('ok');
-        track.lead(lang, { source: modal.source, dinner: v.dinner, city: v.city, travelers: Number(v.travelers) }); // only after server confirmation
-      } else setStatus(res.status === 429 ? 'rate' : 'error');
-    } catch { setStatus('error'); }
+        track.lead(lang, { section: modal.source, dinner: v.dinner, city: v.city, travelers: Number(v.travelers), submissionId: subId.current }); // only after server confirmation
+      } else { setStatus(res.status === 429 ? 'rate' : 'error'); track.formError(lang, modal.source, res.status === 429 ? 'rate_limited' : `server_${res.status}`); }
+    } catch { setStatus('error'); track.formError(lang, modal.source, 'network'); }
     finally { busy.current = false; }
   }
 
@@ -123,8 +129,12 @@ export function InquiryModal() {
                 <select id="f-city" name="city" value={v.city} onChange={(e) => set('city', e.target.value as Vals['city'])} {...E('city')}>
                   <option value="">{f.cityPlaceholder}</option>
                   {DEPARTURES.map((c) => <option key={c.id} value={c.id}>{t.dep.cities[c.id]}</option>)}
+                  <option value="other">{f.cityOther}</option>
                 </select>
-                <Err k="city" />
+                {v.city === 'other' && (
+                  <input name="cityOther" aria-label={f.cityOther} placeholder={f.cityOtherField} autoComplete="address-level2" maxLength={60} value={v.cityOther} onChange={(e) => set('cityOther', e.target.value)} {...E('cityOther')} />
+                )}
+                <Err k="city" /><Err k="cityOther" />
               </div>
               <div className="field">
                 <label htmlFor="f-trav">{f.travelers}</label>
